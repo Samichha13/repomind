@@ -1,1 +1,2 @@
 # repomind
+This project helps a debugger or a developer access source codes in multiple files of a folder. Repomind gives an insight scanning the code as to which function calls or files breaks what when changed.
