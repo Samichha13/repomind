@@ -6,7 +6,11 @@
 #include<fstream>
 #include<sstream>
 #include<string>
+#include<map>
+#include<queue>
+#include<set>
 namespace fs= std::filesystem;
+std::map<std::string, std::set<std::string>> callers;
 extern "C" const TSLanguage* tree_sitter_cpp();  //tells this function was compiled as C
 
 std::string text(TSNode n, const char* src){
@@ -28,8 +32,6 @@ void walk(TSNode node, const char* src, std::string current) {
             TSNode name = ts_node_child_by_field_name(d, "declarator", 10);
             if (!ts_node_is_null(name)) {
                 current = text(name, src);
-                printf("function %s at line %u\n", current.c_str(),
-                       ts_node_start_point(node).row + 1);
             }
         }
     }
@@ -37,8 +39,8 @@ void walk(TSNode node, const char* src, std::string current) {
     if(type== "call_expression"){
         TSNode fn = ts_node_child_by_field_name(node, "function", 8);
         if (!ts_node_is_null(fn) &&
-            strcmp(ts_node_type(fn), "identifier") == 0) {
-            printf("%s -> %s\n", current.c_str(), text(fn, src).c_str());
+            strcmp(ts_node_type(fn), "identifier") == 0 && !current.empty()) {
+            callers[text(fn, src)].insert(current);
         }
     }
         
@@ -67,7 +69,30 @@ bool is_cpp_file(const fs::path& path){
 
 }
 
+// Prints everything that directly or indirectly calls `target`.
+void impact(const std::string& target) {
+    std::map<std::string, int> dist;      // function -> steps away from target
+    std::queue<std::string> q;
+    dist[target] = 0;
+    q.push(target);
 
+    while (!q.empty()) {
+        std::string f = q.front();
+        q.pop();
+        auto it = callers.find(f);
+        if (it == callers.end()) continue;      // nobody calls f
+        for (const auto& c : it->second) {
+            if (dist.count(c)) continue;        // already visited
+            dist[c] = dist[f] + 1;
+            q.push(c);
+        }
+    }
+
+    printf("changing '%s' can affect %zu functions:\n", target.c_str(), dist.size() - 1);
+    for (const auto& [name, d] : dist) {
+        if (d > 0) printf("  distance %d: %s\n", d, name.c_str());
+    }
+}
 
 int main(int argc, char** argv) {
     if (argc < 2) {
@@ -87,8 +112,6 @@ int main(int argc, char** argv) {
 
         std::string src;
         if (!read_file(entry.path(), src)) continue;
-
-        printf("== %s\n", entry.path().string().c_str());
         TSTree* tree = ts_parser_parse_string(parser, nullptr, src.c_str(),
                                               (uint32_t)src.size());
         walk(ts_tree_root_node(tree), src.c_str(), "");
@@ -96,7 +119,8 @@ int main(int argc, char** argv) {
         files++;
     }
 
-    printf("\nscanned %d files\n", files);
+    printf("\nscanned %d files, %zu distinct called names\n", files, callers.size());
+    if(argc >=3) impact(argv[2]);
     ts_parser_delete(parser);
     return 0;
 }
