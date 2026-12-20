@@ -9,8 +9,17 @@
 #include<map>
 #include<queue>
 #include<set>
+#include<vector>
+#include<algorithm>
+#include<utility>
 namespace fs= std::filesystem;
 std::map<std::string, std::set<std::string>> callers;
+struct Def{
+    std::string file;
+    uint32_t start_line;
+    uint32_t end_line;
+};
+std::map<std::string, std::vector<Def>> defs;     //name- every definition with that name
 extern "C" const TSLanguage* tree_sitter_cpp();  //tells this function was compiled as C
 
 std::string text(TSNode n, const char* src){
@@ -20,10 +29,11 @@ std::string text(TSNode n, const char* src){
 }
 
 //recursive func that prints every node's type
-void walk(TSNode node, const char* src, std::string current) {
-    std::string type=ts_node_type(node);
-    if(type=="function_definition"){
-      TSNode d = ts_node_child_by_field_name(node, "declarator", 10);
+void walk(TSNode node, const char* src, const std::string& file, std::string current) {
+    std::string type = ts_node_type(node);
+
+    if (type == "function_definition") {
+        TSNode d = ts_node_child_by_field_name(node, "declarator", 10);
         while (!ts_node_is_null(d) &&
                strcmp(ts_node_type(d), "function_declarator") != 0) {
             d = ts_node_child_by_field_name(d, "declarator", 10);
@@ -32,27 +42,32 @@ void walk(TSNode node, const char* src, std::string current) {
             TSNode name = ts_node_child_by_field_name(d, "declarator", 10);
             if (!ts_node_is_null(name)) {
                 current = text(name, src);
+                Def def;
+                def.file = file;
+                def.start_line = ts_node_start_point(node).row + 1;
+                def.end_line = ts_node_end_point(node).row + 1;
+                defs[current].push_back(def);
             }
         }
     }
-    
-    if(type== "call_expression"){
+
+    if (type == "call_expression") {
         TSNode fn = ts_node_child_by_field_name(node, "function", 8);
         if (!ts_node_is_null(fn) &&
-            strcmp(ts_node_type(fn), "identifier") == 0 && !current.empty()) {
+            strcmp(ts_node_type(fn), "identifier") == 0 &&
+            !current.empty()) {
             callers[text(fn, src)].insert(current);
         }
     }
-        
-    uint32_t i=0;
-    uint32_t count= ts_node_child_count(node);
-    while(i<count){
-        TSNode child= ts_node_child(node, i);
-        walk(child, src, current);
+
+    uint32_t count = ts_node_child_count(node);
+    uint32_t i = 0;
+    while (i < count) {
+        TSNode child = ts_node_child(node, i);
+        walk(child, src, file, current);
         i++;
     }
 }
-
 bool read_file(const fs::path& path, std::string& out){
     std::ifstream in(path, std::ios::binary);
     if(!in) return false;
@@ -87,10 +102,28 @@ void impact(const std::string& target) {
             q.push(c);
         }
     }
-
-    printf("changing '%s' can affect %zu functions:\n", target.c_str(), dist.size() - 1);
+    auto td= defs.find(target);
+    size_t target_defs =(td == defs.end())? 0: td->second.size();
+    printf(" '%s' has %zu definition(s) sharing this name\n", target.c_str(), target_defs);
+    printf("changing it can affect %zu functions:\n", dist.size() - 1);
+    std::vector<std::pair<int, std::string>>rows;
     for (const auto& [name, d] : dist) {
-        if (d > 0) printf("  distance %d: %s\n", d, name.c_str());
+        if (d > 0) rows.push_back({d, name});
+    }
+    std::sort(rows.begin(), rows.end());
+    for (const auto& [d, name] : rows) {
+        printf("  distance %d: %s", d, name.c_str());
+        auto it = defs.find(name);
+        if (it != defs.end()) {
+            const Def& first = it->second[0];
+            printf("  (%s:%u", fs::path(first.file).filename().string().c_str(),
+                   first.start_line);
+            if (it->second.size() > 1) {
+                printf(", +%zu more with this name", it->second.size() - 1);
+            }
+            printf(")");
+        }
+        printf("\n");
     }
 }
 
@@ -114,7 +147,7 @@ int main(int argc, char** argv) {
         if (!read_file(entry.path(), src)) continue;
         TSTree* tree = ts_parser_parse_string(parser, nullptr, src.c_str(),
                                               (uint32_t)src.size());
-        walk(ts_tree_root_node(tree), src.c_str(), "");
+        walk(ts_tree_root_node(tree), src.c_str(), entry.path().string(), "");
         ts_tree_delete(tree);
         files++;
     }
