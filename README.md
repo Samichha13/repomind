@@ -1,2 +1,36 @@
 # repomind
 This project helps a debugger or a developer access source codes in multiple files of a folder. Repomind gives an insight scanning the code as to which function calls or files breaks what when changed.
+
+## Status
+
+Work in progress. Currently working:
+
+- Parses C++ with tree-sitter and scans a whole folder of `.cpp`/`.h` files
+- Extracts function definitions (with file and line range) and function calls
+- Builds a reverse call graph (callee -> callers)
+- Impact analysis: BFS over callers to find every function affected by a change
+
+## First real-world test: fmt
+
+| Measure | Result |
+|---|---|
+| Files scanned | 16 |
+| Functions found | 1,435 |
+| Call edges found | 1,868 |
+| Scan time | about 1.2 s |
+
+Example: changing `report_error` can affect 56 functions, up to 6 call-hops away.
+
+## Known limitations
+
+- tree-sitter reads syntax only, so functions that share a name (for example
+  `on_arg_id`, which has 6 definitions in fmt) are merged into one graph node.
+  Impact results are an over-approximation for those names.
+- Macros (`FMT_ASSERT`) and casts (`unsigned(x)`) can show up as function calls.
+- Calls through objects (`x.foo()`) and namespaces (`ns::f()`) are not handled yet.
+
+## Planned
+
+- `--diff` mode: map `git diff` changes to functions and show what they affect
+- Store the graph in SQLite
+- Measure accuracy against compiler ground truth
