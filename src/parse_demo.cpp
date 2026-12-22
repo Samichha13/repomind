@@ -127,6 +127,56 @@ void impact(const std::string& target) {
     }
 }
 
+void diff_mode(const std::string& folder) {
+    std::string cmd = "git -C '" + folder + "' diff -U0 --relative";
+    FILE* pipe = popen(cmd.c_str(), "r");
+    if (!pipe) { printf("could not run git\n"); return; }
+
+    std::set<std::string> changed;   // names of changed functions
+    std::string file;                // file the current diff section is about
+    char line[4096];
+
+    while (fgets(line, sizeof line, pipe)) {
+        if (strncmp(line, "+++ ", 4) == 0) {
+            // +++b/.. tells which file the next change belongs to
+            if (strncmp(line, "+++ b/", 6) == 0) {
+                file = line + 6;
+                while (!file.empty() && (file.back() == '\n' || file.back() == '\r'))
+                    file.pop_back();
+            } else {
+                file.clear();
+            }
+        } else if (strncmp(line, "@@", 2) == 0 && !file.empty()) {
+            // "@@ -a,b +start,count @@": start and count
+            const char* plus = strstr(line, " +");
+            if (!plus) continue;
+            unsigned start = 0, count = 1;
+            int n = sscanf(plus + 2, "%u,%u", &start, &count);
+            if (n == 1) count = 1;               // no count means 1 line
+            unsigned lo = start;
+            unsigned hi = start + (count > 0 ? count : 1) - 1;
+
+            std::string full = (fs::path(folder) / file).lexically_normal().string();
+            for (const auto& [name, list] : defs) {
+                for (const Def& d : list) {
+                    if (fs::path(d.file).lexically_normal().string() != full) continue;
+                    if (d.start_line <= hi && d.end_line >= lo) changed.insert(name);
+                }
+            }
+        }
+    }
+    pclose(pipe);
+
+    if (changed.empty()) {
+        printf("no changed functions found\n");
+        return;
+    }
+    printf("changed functions:\n");
+    for (const auto& name : changed) printf("  %s\n", name.c_str());
+    printf("\n");
+    for (const auto& name : changed) impact(name);
+}
+
 int main(int argc, char** argv) {
     if (argc < 2) {
         printf("usage: %s <folder>\n", argv[0]);
@@ -153,7 +203,10 @@ int main(int argc, char** argv) {
     }
 
     printf("\nscanned %d files, %zu distinct called names\n", files, callers.size());
-    if(argc >=3) impact(argv[2]);
+    if(argc >=3){
+        if(std::string(argv[2])== "--diff") diff_mode(argv[1]);
+        else impact(argv[2]);
+    }
     ts_parser_delete(parser);
     return 0;
 }
