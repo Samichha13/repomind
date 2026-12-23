@@ -28,6 +28,32 @@ std::string text(TSNode n, const char* src){
     return std::string(src+ start,end -start);
 }
 
+
+// Digs out the plain name: "ns::f" -> "f", "find<int>" -> "find".
+std::string bare_name(TSNode n, const char* src) {
+    if (ts_node_is_null(n)) return "";
+    std::string type = ts_node_type(n);
+    if (type == "qualified_identifier" || type == "template_function" ||
+        type == "template_method") {
+        return bare_name(ts_node_child_by_field_name(n, "name", 4), src);
+    }
+    return text(n, src);
+}
+
+// Name of the function being called, or "" if we can't tell.
+std::string call_name(TSNode fn, const char* src) {
+    if (ts_node_is_null(fn)) return "";
+    std::string type = ts_node_type(fn);
+    if (type == "identifier") return text(fn, src);
+    if (type == "field_expression") {
+        TSNode f = ts_node_child_by_field_name(fn, "field", 5);
+        return bare_name(f, src);
+    }
+    if (type == "qualified_identifier" || type == "template_function")
+        return bare_name(fn, src);
+    return "";
+}
+
 //recursive func that prints every node's type
 void walk(TSNode node, const char* src, const std::string& file, std::string current) {
     std::string type = ts_node_type(node);
@@ -41,7 +67,7 @@ void walk(TSNode node, const char* src, const std::string& file, std::string cur
         if (!ts_node_is_null(d)) {
             TSNode name = ts_node_child_by_field_name(d, "declarator", 10);
             if (!ts_node_is_null(name)) {
-                current = text(name, src);
+                current = bare_name(name, src);
                 Def def;
                 def.file = file;
                 def.start_line = ts_node_start_point(node).row + 1;
@@ -51,13 +77,10 @@ void walk(TSNode node, const char* src, const std::string& file, std::string cur
         }
     }
 
-    if (type == "call_expression") {
+    if (type == "call_expression" && !current.empty()) {
         TSNode fn = ts_node_child_by_field_name(node, "function", 8);
-        if (!ts_node_is_null(fn) &&
-            strcmp(ts_node_type(fn), "identifier") == 0 &&
-            !current.empty()) {
-            callers[text(fn, src)].insert(current);
-        }
+        std::string callee= call_name(fn, src);
+        if(!callee.empty()) callers[callee].insert(current);
     }
 
     uint32_t count = ts_node_child_count(node);
