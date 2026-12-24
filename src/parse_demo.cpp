@@ -18,6 +18,7 @@ struct Def{
     std::string file;
     uint32_t start_line;
     uint32_t end_line;
+    std::string cls;
 };
 std::map<std::string, std::vector<Def>> defs;     //name- every definition with that name
 extern "C" const TSLanguage* tree_sitter_cpp();  //tells this function was compiled as C
@@ -34,7 +35,7 @@ std::string bare_name(TSNode n, const char* src) {
     if (ts_node_is_null(n)) return "";
     std::string type = ts_node_type(n);
     if (type == "qualified_identifier" || type == "template_function" ||
-        type == "template_method") {
+        type == "template_method" || type== "template_type") {
         return bare_name(ts_node_child_by_field_name(n, "name", 4), src);
     }
     return text(n, src);
@@ -55,8 +56,13 @@ std::string call_name(TSNode fn, const char* src) {
 }
 
 //recursive func that prints every node's type
-void walk(TSNode node, const char* src, const std::string& file, std::string current) {
+void walk(TSNode node, const char* src, const std::string& file, std::string current, std::string cls) {
     std::string type = ts_node_type(node);
+
+    if(type == "class_specifier" || type=="struct_specifier"){
+        TSNode n= ts_node_child_by_field_name(node, "name", 4);
+        if(!ts_node_is_null(n)) cls= bare_name(n,src);
+    }
 
     if (type == "function_definition") {
         TSNode d = ts_node_child_by_field_name(node, "declarator", 10);
@@ -67,11 +73,17 @@ void walk(TSNode node, const char* src, const std::string& file, std::string cur
         if (!ts_node_is_null(d)) {
             TSNode name = ts_node_child_by_field_name(d, "declarator", 10);
             if (!ts_node_is_null(name)) {
+                std::string owner =cls;
+                if(std:: string(ts_node_type(name))== "qualified_identifier"){
+                    TSNode sc= ts_node_child_by_field_name(name,"scope",5);
+                    if(!ts_node_is_null(sc)) owner= bare_name(sc, src);
+                }
                 current = bare_name(name, src);
                 Def def;
                 def.file = file;
                 def.start_line = ts_node_start_point(node).row + 1;
                 def.end_line = ts_node_end_point(node).row + 1;
+                def.cls = owner;
                 defs[current].push_back(def);
             }
         }
@@ -87,7 +99,7 @@ void walk(TSNode node, const char* src, const std::string& file, std::string cur
     uint32_t i = 0;
     while (i < count) {
         TSNode child = ts_node_child(node, i);
-        walk(child, src, file, current);
+        walk(child, src, file, current, cls);
         i++;
     }
 }
@@ -139,8 +151,8 @@ void impact(const std::string& target) {
         auto it = defs.find(name);
         if (it != defs.end()) {
             const Def& first = it->second[0];
-            printf("  (%s:%u", fs::path(first.file).filename().string().c_str(),
-                   first.start_line);
+            printf("  (%s:%u%s%s", fs::path(first.file).filename().string().c_str(),
+                   first.start_line, first.cls.empty() ? "": ", in ", first.cls.c_str());
             if (it->second.size() > 1) {
                 printf(", +%zu more with this name", it->second.size() - 1);
             }
@@ -220,7 +232,7 @@ int main(int argc, char** argv) {
         if (!read_file(entry.path(), src)) continue;
         TSTree* tree = ts_parser_parse_string(parser, nullptr, src.c_str(),
                                               (uint32_t)src.size());
-        walk(ts_tree_root_node(tree), src.c_str(), entry.path().string(), "");
+        walk(ts_tree_root_node(tree), src.c_str(), entry.path().string(), "", "");
         ts_tree_delete(tree);
         files++;
     }
