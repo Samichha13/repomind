@@ -14,6 +14,15 @@
 #include<utility>
 namespace fs= std::filesystem;
 std::map<std::string, std::set<std::string>> callers;
+
+struct Call { std::string caller; std::string callee; };
+std::vector<Call> calls;                                  // raw calls, linked later
+std::map<std::string, std::set<std::string>> ids_by_name; // "size" -> {"A::size","B::size"}
+
+std::string owner_of(const std::string& id) {             // "A::f" -> "A", "f" -> ""
+    size_t p = id.rfind("::");
+    return p == std::string::npos ? "" : id.substr(0, p);
+}
 struct Def{
     std::string file;
     uint32_t start_line;
@@ -78,13 +87,15 @@ void walk(TSNode node, const char* src, const std::string& file, std::string cur
                     TSNode sc= ts_node_child_by_field_name(name,"scope",5);
                     if(!ts_node_is_null(sc)) owner= bare_name(sc, src);
                 }
-                current = bare_name(name, src);
+                std::string base = bare_name(name, src);
+                current = owner.empty()? base: owner + "::"+ base;
                 Def def;
                 def.file = file;
                 def.start_line = ts_node_start_point(node).row + 1;
                 def.end_line = ts_node_end_point(node).row + 1;
                 def.cls = owner;
                 defs[current].push_back(def);
+                ids_by_name[base].insert(current);
             }
         }
     }
@@ -92,7 +103,7 @@ void walk(TSNode node, const char* src, const std::string& file, std::string cur
     if (type == "call_expression" && !current.empty()) {
         TSNode fn = ts_node_child_by_field_name(node, "function", 8);
         std::string callee= call_name(fn, src);
-        if(!callee.empty()) callers[callee].insert(current);
+        if(!callee.empty()) calls.push_back({current, callee});
     }
 
     uint32_t count = ts_node_child_count(node);
@@ -118,49 +129,73 @@ bool is_cpp_file(const fs::path& path){
     return ext== ".cpp" || ext==".cc" || ext == ".cxx" || ext == ".h"   || ext == ".hpp" || ext == ".hh";
 
 }
+void resolve() {
+    for (const Call& c : calls) {
+        auto it = ids_by_name.find(c.callee);
+        if (it == ids_by_name.end()) continue;      // not defined in scanned code
+        std::string own = owner_of(c.caller);
+        if (!own.empty()) {                          // same-class rule
+            std::string same = own + "::" + c.callee;
+            if (it->second.count(same)) { callers[same].insert(c.caller); continue; }
+        }
+        for (const std::string& id : it->second) callers[id].insert(c.caller);
+    }
+}
 
-// Prints everything that directly or indirectly calls `target`.
-void impact(const std::string& target) {
-    std::map<std::string, int> dist;      // function -> steps away from target
+
+void impact_from(const std::vector<std::string>& starts, const std::string& label) {
+    std::map<std::string, int> dist;
     std::queue<std::string> q;
-    dist[target] = 0;
-    q.push(target);
+    for (const auto& s : starts) { dist[s] = 0; q.push(s); }
 
     while (!q.empty()) {
         std::string f = q.front();
         q.pop();
         auto it = callers.find(f);
-        if (it == callers.end()) continue;      // nobody calls f
+        if (it == callers.end()) continue;
         for (const auto& c : it->second) {
-            if (dist.count(c)) continue;        // already visited
+            if (dist.count(c)) continue;
             dist[c] = dist[f] + 1;
             q.push(c);
         }
     }
-    auto td= defs.find(target);
-    size_t target_defs =(td == defs.end())? 0: td->second.size();
-    printf(" '%s' has %zu definition(s) sharing this name\n", target.c_str(), target_defs);
-    printf("changing it can affect %zu functions:\n", dist.size() - 1);
-    std::vector<std::pair<int, std::string>>rows;
+
+    printf("'%s' matches %zu definition(s)\n", label.c_str(), starts.size());
+    printf("changing it can affect %zu functions:\n", dist.size() - starts.size());
+
+    std::vector<std::pair<int, std::string>> rows;
     for (const auto& [name, d] : dist) {
         if (d > 0) rows.push_back({d, name});
     }
     std::sort(rows.begin(), rows.end());
+
     for (const auto& [d, name] : rows) {
         printf("  distance %d: %s", d, name.c_str());
         auto it = defs.find(name);
         if (it != defs.end()) {
             const Def& first = it->second[0];
-            printf("  (%s:%u%s%s", fs::path(first.file).filename().string().c_str(),
-                   first.start_line, first.cls.empty() ? "": ", in ", first.cls.c_str());
-            if (it->second.size() > 1) {
-                printf(", +%zu more with this name", it->second.size() - 1);
-            }
+            printf("  (%s:%u", fs::path(first.file).filename().string().c_str(),
+                   first.start_line);
+            if (it->second.size() > 1) printf(", +%zu overloads", it->second.size() - 1);
             printf(")");
         }
         printf("\n");
     }
 }
+
+void impact(const std::string& target) {
+    std::vector<std::string> starts;
+    if (target.find("::") != std::string::npos && defs.count(target)) {
+        starts.push_back(target);                    // exact: "Class::name"
+    } else {
+        auto it = ids_by_name.find(target);          // bare name: every match
+        if (it != ids_by_name.end()) starts.assign(it->second.begin(), it->second.end());
+    }
+    if (starts.empty()) { printf("'%s' is not defined in the scanned code\n", target.c_str()); return; }
+    impact_from(starts, target);
+}
+
+
 
 void diff_mode(const std::string& folder) {
     std::string cmd = "git -C '" + folder + "' diff -U0 --relative";
@@ -209,7 +244,7 @@ void diff_mode(const std::string& folder) {
     printf("changed functions:\n");
     for (const auto& name : changed) printf("  %s\n", name.c_str());
     printf("\n");
-    for (const auto& name : changed) impact(name);
+    for (const auto& name : changed) impact_from({name}, name);
 }
 
 int main(int argc, char** argv) {
@@ -236,6 +271,7 @@ int main(int argc, char** argv) {
         ts_tree_delete(tree);
         files++;
     }
+    resolve();
 
     printf("\nscanned %d files, %zu distinct called names\n", files, callers.size());
     if(argc >=3){
