@@ -9,6 +9,8 @@ Work in progress. Currently working:
 - Extracts function definitions (with file and line range) and function calls
 - Builds a reverse call graph (callee -> callers)
 - Impact analysis: BFS over callers to find every function affected by a change
+- `--diff` mode: `./build/parse_demo <folder> --diff` maps uncommitted git changes to functions and shows what they affect
+- Handles member calls (`obj.f()`), namespace calls (`ns::f()`) and template calls (`f<int>()`)
 
 ## First real-world test: fmt
 
