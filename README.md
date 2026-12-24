@@ -23,6 +23,18 @@ Work in progress. Currently working:
 
 Example: changing `report_error` can affect 56 functions, up to 6 call-hops away.
 
+### How the results changed as the tool improved
+
+| Version | Graph nodes are | `report_error` affects |
+|---|---|---|
+| Plain calls only | function names | 56 |
+| + member, namespace and template calls | function names | 189 |
+| + class-qualified functions | individual functions | 237 |
+
+The last row is not a worse result than the second. Names that used to be
+merged into one node are now counted separately, so the total goes up while
+the answer becomes more precise.
+
 ## Known limitations
 
 - tree-sitter reads syntax only, so functions that share a name (for example
