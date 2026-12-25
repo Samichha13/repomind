@@ -15,7 +15,7 @@
 namespace fs= std::filesystem;
 std::map<std::string, std::set<std::string>> callers;
 
-struct Call { std::string caller; std::string callee; };
+struct Call { std::string caller; std::string callee; bool plain; };
 std::vector<Call> calls;                                  // raw calls, linked later
 std::map<std::string, std::set<std::string>> ids_by_name; // "size" -> {"A::size","B::size"}
 
@@ -103,7 +103,8 @@ void walk(TSNode node, const char* src, const std::string& file, std::string cur
     if (type == "call_expression" && !current.empty()) {
         TSNode fn = ts_node_child_by_field_name(node, "function", 8);
         std::string callee= call_name(fn, src);
-        if(!callee.empty()) calls.push_back({current, callee});
+        bool plain=strcmp(ts_node_type(fn), "identifier")==0;
+        if(!callee.empty()) calls.push_back({current, callee, plain});
     }
 
     uint32_t count = ts_node_child_count(node);
@@ -134,7 +135,7 @@ void resolve() {
         auto it = ids_by_name.find(c.callee);
         if (it == ids_by_name.end()) continue;      // not defined in scanned code
         std::string own = owner_of(c.caller);
-        if (!own.empty()) {                          // same-class rule
+        if (c.plain && !own.empty()) {                          // same-class rule
             std::string same = own + "::" + c.callee;
             if (it->second.count(same)) { callers[same].insert(c.caller); continue; }
         }
