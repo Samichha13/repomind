@@ -48,3 +48,18 @@ the answer becomes more precise.
 - `--diff` mode: map `git diff` changes to functions and show what they affect
 - Store the graph in SQLite
 - Measure accuracy against compiler ground truth
+
+## Accuracy check (LevelDB)
+
+Method: rename a function, compile with `-k`, and compare the compiler's
+errors with the tool's `distance 1` callers. Only files that were actually
+compiled are counted; tests were not built, so test callers are excluded.
+
+| Function | Predicted | Confirmed | False alarms | Missed |
+|---|---|---|---|---|
+| `RecordBackgroundError` | 5 | 5 | 0 | 0 |
+| `MemTable::Get` | 3 | 1 | 2 | 0 |
+
+Finding: no real caller was missed, but names shared by several classes
+(`Get`) produce false alarms, because the tool cannot see object types.
+Two tests is a small sample.
