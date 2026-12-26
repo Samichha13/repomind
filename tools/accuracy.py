@@ -13,9 +13,24 @@ def load(path):
                 callers[parts[1]].add(parts[2])
     return defs, callers
 
+def is_test(defs, name):
+    # True if every definition of this function is in a *_test file.
+    places = defs.get(name, [])
+    return bool(places) and all("_test" in p[0] for p in places)
+
+def direct_callers(defs, callers, name, skip_tests=True):
+    result = sorted(callers.get(name, set()))
+    if skip_tests:
+        result = [c for c in result if not is_test(defs, c)]
+    return result
+
 if __name__ == "__main__":
     defs, callers = load(sys.argv[1])
-    print("functions:", len(defs))
-    print("definitions:", sum(len(v) for v in defs.values()))
-    print("callee nodes:", len(callers))
-    print("edges:", sum(len(v) for v in callers.values()))
+    if len(sys.argv) == 2:
+        print("functions:", len(defs))
+        print("definitions:", sum(len(v) for v in defs.values()))
+        print("callee nodes:", len(callers))
+        print("edges:", sum(len(v) for v in callers.values()))
+    else:
+        for c in direct_callers(defs, callers, sys.argv[2]):
+            print(c)
