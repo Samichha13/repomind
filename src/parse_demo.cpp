@@ -248,6 +248,17 @@ void diff_mode(const std::string& folder) {
     for (const auto& name : changed) impact_from({name}, name);
 }
 
+// Prints every function (D lines) and every call edge (E lines), tab-separated.
+void dump() {
+    for (const auto& [id, list] : defs)
+        for (const Def& d : list)
+            printf("D\t%s\t%s\t%u\t%u\n", id.c_str(), d.file.c_str(),
+                   d.start_line, d.end_line);
+    for (const auto& [callee, set] : callers)
+        for (const auto& caller : set)
+            printf("E\t%s\t%s\n", callee.c_str(), caller.c_str());
+}
+
 int main(int argc, char** argv) {
     if (argc < 2) {
         printf("usage: %s <folder>\n", argv[0]);
@@ -276,8 +287,12 @@ int main(int argc, char** argv) {
 
     printf("\nscanned %d files, %zu distinct called names\n", files, callers.size());
     if(argc >=3){
-        if(std::string(argv[2])== "--diff") diff_mode(argv[1]);
-        else impact(argv[2]);
+        std::string a = argv[2];
+        if(a == "--diff") diff_mode(argv[1]);
+        else if (a == "--dump") dump();
+        else impact(a);
+
+
     }
     ts_parser_delete(parser);
     return 0;
