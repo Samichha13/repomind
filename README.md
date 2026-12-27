@@ -51,15 +51,31 @@ the answer becomes more precise.
 
 ## Accuracy check (LevelDB)
 
-Method: rename a function, compile with `-k`, and compare the compiler's
-errors with the tool's `distance 1` callers. Only files that were actually
-compiled are counted; tests were not built, so test callers are excluded.
+## Accuracy check (LevelDB)
 
-| Function | Predicted | Confirmed | False alarms | Missed |
-|---|---|---|---|---|
-| `RecordBackgroundError` | 5 | 5 | 0 | 0 |
-| `MemTable::Get` | 3 | 1 | 2 | 0 |
+**Method.** For a function F, the script renames F's declaration, compiles
+LevelDB with `-k` (keep going after errors), maps each compiler error to the
+function containing that line, and compares that set with the tool's
+direct callers of F. Then it restores the file.
 
-Finding: no real caller was missed, but names shared by several classes
-(`Get`) produce false alarms, because the tool cannot see object types.
-Two tests is a small sample.
+**Sample.** 20 class methods, taken at even spacing from 75 testable
+functions in `db/`. Excluded: tests (not compiled), constructors,
+destructors, operators, and `virtual`/`override` functions (renaming an
+override breaks the whole class, so it cannot isolate the callers).
+
+| Group | Functions | Predicted | Confirmed | False alarms | Missed |
+|---|---|---|---|---|---|
+| Name used by one class | 12 | 26 | 26 | 0 | 0 |
+| Name shared by several classes | 8 | 53 | 21 | 32 | 0 |
+| All | 20 | 79 | 47 | 32 | 0 |
+
+Precision 59% overall (100% / 40% for unique / shared names). Recall 100%.
+Raw output: `results/leveldb_batch20.txt`.
+
+**What this shows.** No real caller was missed. All false alarms came from
+method names shared by several classes (`Add`, `NewIterator`, `DebugString`):
+for `x->Add()` the tool cannot see the type of `x`, so it links the call to
+every `Add`. It errs on the side of warning too much, not too little.
+
+**Limits.** One repository, 20 functions, evenly spaced rather than random.
+Only direct callers can be checked this way. Compiled non-test code only.
