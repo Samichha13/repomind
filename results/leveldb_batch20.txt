@@ -1,0 +1,25 @@
+75 usable functions, testing 20
+
+Compaction::AddInputDeletions                 [unique] predicted 1, confirmed 1, false alarms 0, missed 0
+Compaction::ReleaseInputs                     [unique] predicted 1, confirmed 1, false alarms 0, missed 0
+DBImpl::BackgroundCompaction                  [unique] predicted 1, confirmed 1, false alarms 0, missed 0
+DBImpl::CompactMemTable                       [shared] predicted 2, confirmed 2, false alarms 0, missed 0
+DBImpl::InstallCompactionResults              [unique] predicted 1, confirmed 1, false alarms 0, missed 0
+DBImpl::MaybeScheduleCompaction               [unique] predicted 6, confirmed 6, false alarms 0, missed 0
+DBImpl::OpenCompactionOutputFile              [unique] predicted 1, confirmed 1, false alarms 0, missed 0
+DBImpl::Recover                               [shared] predicted 2, confirmed 1, false alarms 1, missed 0
+DBImpl::TEST_CompactMemTable                  [unique] predicted 1, confirmed 1, false alarms 0, missed 0
+MemTable::Add                                 [shared] predicted 6, confirmed 2, false alarms 4, missed 0
+MemTable::NewIterator                         [shared] predicted 13, confirmed 3, false alarms 10, missed 0
+Reader::ReadRecord                            [unique] predicted 4, confirmed 4, false alarms 0, missed 0
+Reader::SkipToInitialBlock                    [unique] predicted 1, confirmed 1, false alarms 0, missed 0
+TableCache::Get                               [shared] predicted 3, confirmed 1, false alarms 2, missed 0
+Version::DebugString                          [shared] predicted 8, confirmed 1, false alarms 7, missed 0
+Version::GetOverlappingInputs                 [unique] predicted 5, confirmed 5, false alarms 0, missed 0
+Version::PickLevelForMemTableOutput           [unique] predicted 1, confirmed 1, false alarms 0, missed 0
+Version::Unref                                [shared] predicted 12, confirmed 9, false alarms 3, missed 0
+VersionEdit::DecodeFrom                       [shared] predicted 7, confirmed 2, false alarms 5, missed 0
+VersionSet::AppendVersion                     [unique] predicted 3, confirmed 3, false alarms 0, missed 0
+
+unique names: predicted 26, confirmed 26, false alarms 0, missed 0  (precision 100%, recall 100%)
+shared names: predicted 53, confirmed 21, false alarms 32, missed 0  (precision 40%, recall 100%)

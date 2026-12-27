@@ -36,6 +36,14 @@ def candidates(defs, callers, repo):
         pattern = re.compile(r"(?<![\w.>:])" + re.escape(bare) + r"\(")
         if len(pattern.findall(text)) != 1:
             continue                       # ambiguous rename, skip
+        m = pattern.search(text)
+        line_start = text.rfind("\n", 0, m.start()) + 1
+        stmt_end = text.find(";", m.start())
+        if stmt_end == -1:
+            continue
+        stmt = text[line_start:stmt_end]
+        if "override" in stmt or "virtual" in stmt:
+            continue                       # a rename can't judge virtual calls
         if not direct_callers(defs, callers, name):
             continue                       # nothing to score
         out.append((name, bare, os.path.relpath(header, repo), bare_count[bare] > 1))
