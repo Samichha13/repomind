@@ -1,5 +1,13 @@
-# repomind
-This project helps a debugger or a developer access source codes in multiple files of a folder. Repomind gives an insight scanning the code as to which function calls or files breaks what when changed.
+This projects helps a debugger or a developer access source codes in multiple files of a folder. Repomind gives an insight scanning the code as to which function calls or files breaks what when changed.
+
+## Usage
+
+```
+cmake -S . -B build && cmake --build build
+./build/parse_demo <folder>                  # scan and print a summary
+./build/parse_demo <folder> <function>       # what breaks if I change <function>?
+./build/parse_demo <folder> --diff           # what do my uncommitted changes affect?
+```
 
 ## Status
 
@@ -21,7 +29,7 @@ Work in progress. Currently working:
 | Call edges found | 1,868 |
 | Scan time | about 1.2 s |
 
-Example: changing `report_error` can affect 56 functions, up to 6 call-hops away.
+Example: changing `report_error` can affect 237 functions.
 
 ### How the results changed as the tool improved
 
@@ -31,37 +39,20 @@ Example: changing `report_error` can affect 56 functions, up to 6 call-hops away
 | + member, namespace and template calls | function names | 189 |
 | + class-qualified functions | individual functions | 237 |
 
-The last row is not a worse result than the second. Names that used to be
-merged into one node are now counted separately, so the total goes up while
-the answer becomes more precise.
+The last row is not a worse result than the second. Names that used to be merged into one node are now counted separately, so the total goes up while the answer becomes more precise.
 
 ## Known limitations
 
-- tree-sitter reads syntax only, so functions that share a name (for example
-  `on_arg_id`, which has 6 definitions in fmt) are merged into one graph node.
-  Impact results are an over-approximation for those names.
+- tree-sitter reads syntax only, so it has no type information. Functions that share a name (for example `on_arg_id`, which has 6 definitions in fmt) can only be told apart by class, not by the type of the object being called.
+- Calls through objects (`x->foo()`) are handled, but the tool cannot see the type of `x`, so it links the call to every method named `foo`. This is the source of all false alarms in the accuracy check below.
+- Calls through function pointers and virtual dispatch are not resolved.
 - Macros (`FMT_ASSERT`) and casts (`unsigned(x)`) can show up as function calls.
-- Calls through objects (`x.foo()`) and namespaces (`ns::f()`) are not handled yet.
-
-## Planned
-
-- `--diff` mode: map `git diff` changes to functions and show what they affect
-- Store the graph in SQLite
-- Measure accuracy against compiler ground truth
 
 ## Accuracy check (LevelDB)
 
-## Accuracy check (LevelDB)
+**Method.** For a function F, the script renames F's declaration, compiles LevelDB with `-k` (keep going after errors), maps each compiler error to the function containing that line, and compares that set with the tool's direct callers of F. Then it restores the file.
 
-**Method.** For a function F, the script renames F's declaration, compiles
-LevelDB with `-k` (keep going after errors), maps each compiler error to the
-function containing that line, and compares that set with the tool's
-direct callers of F. Then it restores the file.
-
-**Sample.** 20 class methods, taken at even spacing from 75 testable
-functions in `db/`. Excluded: tests (not compiled), constructors,
-destructors, operators, and `virtual`/`override` functions (renaming an
-override breaks the whole class, so it cannot isolate the callers).
+**Sample.** 20 class methods, taken at even spacing from 75 testable functions in `db/`. Excluded: tests (not compiled), constructors, destructors, operators, and `virtual`/`override` functions (renaming an override breaks the whole class, so it cannot isolate the callers).
 
 | Group | Functions | Predicted | Confirmed | False alarms | Missed |
 |---|---|---|---|---|---|
@@ -69,13 +60,15 @@ override breaks the whole class, so it cannot isolate the callers).
 | Name shared by several classes | 8 | 53 | 21 | 32 | 0 |
 | All | 20 | 79 | 47 | 32 | 0 |
 
-Precision 59% overall (100% / 40% for unique / shared names). Recall 100%.
-Raw output: `results/leveldb_batch20.txt`.
+Precision 59% overall (100% / 40% for unique / shared names). Recall 100%. Raw output: `results/leveldb_batch20.txt`.
 
-**What this shows.** No real caller was missed. All false alarms came from
-method names shared by several classes (`Add`, `NewIterator`, `DebugString`):
-for `x->Add()` the tool cannot see the type of `x`, so it links the call to
-every `Add`. It errs on the side of warning too much, not too little.
+**What this shows.** No real caller was missed. All false alarms came from method names shared by several classes (`Add`, `NewIterator`, `DebugString`): for `x->Add()` the tool cannot see the type of `x`, so it links the call to every `Add`. It errs on the side of warning too much, not too little.
 
-**Limits.** One repository, 20 functions, evenly spaced rather than random.
-Only direct callers can be checked this way. Compiled non-test code only.
+**Two cases in detail.** `RecordBackgroundError` (unique name): the tool predicted 5 direct callers and the compiler confirmed all 5. `MemTable::Get` (shared name): the tool predicted 3, only 1 was real (`DBImpl::Get`), and the other two were false alarms because the tool cannot see the type of `x` in `x->Get()`.
+
+**Limits.** One repository, 20 functions, evenly spaced rather than random. Only direct callers can be checked this way. Compiled non-test code only.
+
+## Planned
+
+- Reduce false alarms for shared method names by tracking variable types
+- Store the graph in SQLite so large repos don't need re-parsing
