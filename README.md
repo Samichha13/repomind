@@ -54,21 +54,28 @@ The last row is not a worse result than the second. Names that used to be merged
 
 **Sample.** 20 class methods, taken at even spacing from 75 testable functions in `db/`. Excluded: tests (not compiled), constructors, destructors, operators, and `virtual`/`override` functions (renaming an override breaks the whole class, so it cannot isolate the callers).
 
-| Group | Functions | Predicted | Confirmed | False alarms | Missed |
+**Before and after type tracking.** The first version linked `x->Add()` to every method named `Add`. The second records how variables, parameters and class fields were declared (`MemTable* mem`), so `mem->Add()` links only to `MemTable::Add`. If the type cannot be determined (for example `auto`), it falls back to linking every match.
+
+| Group | Predicted | Confirmed | False alarms | Missed | Precision |
 |---|---|---|---|---|---|
-| Name used by one class | 12 | 26 | 26 | 0 | 0 |
-| Name shared by several classes | 8 | 53 | 21 | 32 | 0 |
-| All | 20 | 79 | 47 | 32 | 0 |
+| Unique names (12 functions), both versions | 26 | 26 | 0 | 0 | 100% |
+| Shared names (8 functions), name-only | 53 | 21 | 32 | 0 | 40% |
+| Shared names (8 functions), with type tracking | 38 | 21 | 17 | 0 | 55% |
+| All 20, with type tracking | 64 | 47 | 17 | 0 | 73% |
 
-Precision 59% overall (100% / 40% for unique / shared names). Recall 100%. Raw output: `results/leveldb_batch20.txt`.
+Recall is 100% in every row. Raw output: `results/leveldb_batch20.txt` (name-only) and `results/leveldb_batch20_typed.txt` (with type tracking).
 
-**What this shows.** No real caller was missed. All false alarms came from method names shared by several classes (`Add`, `NewIterator`, `DebugString`): for `x->Add()` the tool cannot see the type of `x`, so it links the call to every `Add`. It errs on the side of warning too much, not too little.
+**What this shows.** No real caller was missed. Type tracking removed 15 of the 32 false alarms. The rest come from receivers whose type the tool cannot determine from a simple declaration.
 
-**Two cases in detail.** `RecordBackgroundError` (unique name): the tool predicted 5 direct callers and the compiler confirmed all 5. `MemTable::Get` (shared name): the tool predicted 3, only 1 was real (`DBImpl::Get`), and the other two were false alarms because the tool cannot see the type of `x` in `x->Get()`.
+**Limits.** One repository, 20 functions, evenly spaced rather than random. The type-tracking fix was designed after seeing the first results, so its gain on the same 20 functions is probably optimistic. Only direct callers can be checked this way. Compiled non-test code only.
 
-**Limits.** One repository, 20 functions, evenly spaced rather than random. Only direct callers can be checked this way. Compiled non-test code only.
+## Known limitations
+
+- tree-sitter reads syntax only, so there is no real type checker. Types are taken from simple declarations; `auto`, function return values and template types are not resolved.
+- Calls through function pointers and virtual dispatch are not resolved.
+- Macros (`FMT_ASSERT`) and casts (`unsigned(x)`) can show up as function calls.
 
 ## Planned
 
-- Reduce false alarms for shared method names by tracking variable types
+- Look at the remaining false alarms and resolve more receiver types
 - Store the graph in SQLite so large repos don't need re-parsing
