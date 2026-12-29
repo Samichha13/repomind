@@ -15,7 +15,14 @@
 namespace fs= std::filesystem;
 std::map<std::string, std::set<std::string>> callers;
 
-struct Call { std::string caller; std::string callee; bool plain; };
+struct Call { 
+    std::string caller; std::string callee; 
+    bool plain;
+    std::string recv_type;
+    std::string recv_name;
+};
+std::map<std::string, std::string> cur_vars;                              // variables in the current function
+std::map<std::string, std::map<std::string, std::string>> fields;        // class -> (field -> type)
 std::vector<Call> calls;                                  // raw calls, linked later
 std::map<std::string, std::set<std::string>> ids_by_name; // "size" -> {"A::size","B::size"}
 
@@ -64,6 +71,34 @@ std::string call_name(TSNode fn, const char* src) {
     return "";
 }
 
+// Variable name from a declarator: "*mem = x" -> "mem". "" if it isn't a variable.
+std::string var_name(TSNode d, const char* src) {
+    while (!ts_node_is_null(d)) {
+        std::string t = ts_node_type(d);
+        if (t == "identifier" || t == "field_identifier") return text(d, src);
+        if (t == "init_declarator" || t == "pointer_declarator" || t == "array_declarator") {
+            d = ts_node_child_by_field_name(d, "declarator", 10);
+        } else if (t == "reference_declarator") {
+            uint32_t n = ts_node_named_child_count(d);   // this node has no field name
+            if (n == 0) return "";
+            d = ts_node_named_child(d, n - 1);
+        } else {
+            return "";
+        }
+    }
+    return "";
+}
+
+// Type name of a declaration ("const MemTable* x" -> "MemTable"). "" for auto/unknown.
+std::string type_of_decl(TSNode node, const char* src) {
+    TSNode t = ts_node_child_by_field_name(node, "type", 4);
+    if (ts_node_is_null(t)) return "";
+    std::string ty = ts_node_type(t);
+    if (ty == "type_identifier" || ty == "qualified_identifier") return bare_name(t, src);
+    return "";
+}
+
+
 //recursive func that prints every node's type
 void walk(TSNode node, const char* src, const std::string& file, std::string current, std::string cls) {
     std::string type = ts_node_type(node);
@@ -71,6 +106,18 @@ void walk(TSNode node, const char* src, const std::string& file, std::string cur
     if(type == "class_specifier" || type=="struct_specifier"){
         TSNode n= ts_node_child_by_field_name(node, "name", 4);
         if(!ts_node_is_null(n)) cls= bare_name(n,src);
+    }
+    if (type == "declaration" || type == "parameter_declaration" ||
+        type == "field_declaration") {
+        std::string ty = type_of_decl(node, src);
+        std::string v = var_name(ts_node_child_by_field_name(node, "declarator", 10), src);
+        if (!ty.empty() && !v.empty()) {
+            if (type == "field_declaration") {
+                if (!cls.empty()) fields[cls][v] = ty;
+            } else {
+                cur_vars[v] = ty;
+            }
+        }
     }
 
     if (type == "function_definition") {
@@ -103,8 +150,22 @@ void walk(TSNode node, const char* src, const std::string& file, std::string cur
     if (type == "call_expression" && !current.empty()) {
         TSNode fn = ts_node_child_by_field_name(node, "function", 8);
         std::string callee= call_name(fn, src);
-        bool plain=strcmp(ts_node_type(fn), "identifier")==0;
-        if(!callee.empty()) calls.push_back({current, callee, plain});
+        if(!callee.empty()){
+            bool plain=strcmp(ts_node_type(fn), "identifier")==0;
+            std::string rname, rtype;
+            if(strcmp(ts_node_type(fn), "field_expression")==0){
+                TSNode a= ts_node_child_by_field_name(fn, "argument", 8);
+                if (!ts_node_is_null(a) && strcmp(ts_node_type(a), "identifier") == 0) {
+                    rname = text(a, src);
+                    auto it = cur_vars.find(rname);
+                    if (it != cur_vars.end()) rtype = it->second;
+                }
+            }
+            calls.push_back({current, callee, plain , rtype , rname});
+        
+
+        }
+        
     }
 
     uint32_t count = ts_node_child_count(node);
@@ -133,14 +194,30 @@ bool is_cpp_file(const fs::path& path){
 void resolve() {
     for (const Call& c : calls) {
         auto it = ids_by_name.find(c.callee);
-        if (it == ids_by_name.end()) continue;      // not defined in scanned code
+        if (it == ids_by_name.end()) continue;
+
+        // Receiver type: a local/parameter, else a field of the caller's class.
+        std::string recv = c.recv_type;
+        if (recv.empty() && !c.recv_name.empty()) {
+            auto f = fields.find(owner_of(c.caller));
+            if (f != fields.end()) {
+                auto v = f->second.find(c.recv_name);
+                if (v != f->second.end()) recv = v->second;
+            }
+        }
+        if (!recv.empty()) {
+            std::string typed = recv + "::" + c.callee;
+            if (it->second.count(typed)) { callers[typed].insert(c.caller); continue; }
+        }
+
         std::string own = owner_of(c.caller);
-        if (c.plain && !own.empty()) {                          // same-class rule
+        if (c.plain && !own.empty()) {
             std::string same = own + "::" + c.callee;
             if (it->second.count(same)) { callers[same].insert(c.caller); continue; }
         }
         for (const std::string& id : it->second) callers[id].insert(c.caller);
     }
+    
 }
 
 
@@ -258,6 +335,7 @@ void dump() {
         for (const auto& caller : set)
             printf("E\t%s\t%s\n", callee.c_str(), caller.c_str());
 }
+
 
 int main(int argc, char** argv) {
     if (argc < 2) {
