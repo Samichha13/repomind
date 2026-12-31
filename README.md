@@ -7,6 +7,9 @@ cmake -S . -B build && cmake --build build
 ./build/repomind <folder>                  
 ./build/repomind <folder> <function>       # what breaks if I change <function>?
 ./build/repomind <folder> --diff           # what do my uncommitted changes affect?
+## Demo
+
+`./demo.sh` runs a three-part demo on LevelDB: scan, "what breaks if I change X?", and `--diff` on a live edit.
 ```
 
 ## Status
