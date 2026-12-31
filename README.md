@@ -4,7 +4,7 @@ This projects helps a debugger or a developer access source codes in multiple fi
 
 ```
 cmake -S . -B build && cmake --build build
-./build/parse_demo <folder>                  # scan and print a summary
+./build/parse_demo <folder>                  
 ./build/parse_demo <folder> <function>       # what breaks if I change <function>?
 ./build/parse_demo <folder> --diff           # what do my uncommitted changes affect?
 ```
