@@ -10,6 +10,11 @@ cmake -S . -B build && cmake --build build
 ## Demo
 
 `./demo.sh` runs a three-part demo on LevelDB: scan, "what breaks if I change X?", and `--diff` on a live edit.
+
+![Potential impact of changing DBImpl::RecordBackgroundError](docs/impact.png)
+
+Generate your own: `./build/repomind <folder> --dump > dump.txt`, then
+`python3 tools/graph.py dump.txt <Class::function> out.html`.
 ```
 
 ## Status
