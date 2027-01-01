@@ -3,78 +3,111 @@
 <style>
 body { font-family: system-ui, sans-serif; margin: 24px; color: #222; }
 h1 { font-size: 20px; margin: 0 0 4px; }
-p { margin: 0 0 16px; color: #555; }
+p.sub { margin: 0 0 12px; color: #555; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 12px; font-size: 13px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 14px; border: 1px solid #555; border-radius: 3px; display: inline-block; }
 .wrap { overflow-x: auto; border: 1px solid #ddd; border-radius: 8px; padding: 8px; }
-.edge { fill: none; stroke: #999; stroke-width: 1; opacity: 0.35; }
-.edge.on { stroke: #e45756; stroke-width: 2; opacity: 1; }
-.node rect { stroke: #555; stroke-width: 0.7; }
-.node text { font-size: 12px; font-family: ui-monospace, Menlo, monospace; pointer-events: none; }
+svg { width: 100%; height: auto; min-width: 900px; }
+.edge { fill: none; stroke: #999; stroke-width: 1; opacity: 0.4; marker-end: url(#arr); }
+.edge.on { stroke: #d62728; stroke-width: 2; opacity: 1; marker-end: url(#arr-on); }
+.node rect { stroke: #555; stroke-width: 0.7; cursor: pointer; }
+.node.sel rect { stroke: #000; stroke-width: 2.5; }
+.node text { font-size: 12px; font-family: ui-monospace, Menlo, monospace; pointer-events: none; fill: #222; }
 .col { font-size: 13px; font-weight: 600; fill: #444; }
 .more { font-size: 12px; fill: #777; font-style: italic; }
+#info { margin-top: 14px; padding: 12px 16px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; }
+#info h2 { font-size: 15px; margin: 0 0 6px; font-family: ui-monospace, Menlo, monospace; }
+#info p { margin: 3px 0; }
 </style></head><body>
-<h1>What breaks if DBImpl::RecordBackgroundError changes?</h1>
-<p>21 functions can be affected, up to 4 calls away. Test files are hidden. Hover over a function to highlight its connections.</p>
-<div class="wrap"><svg xmlns="http://www.w3.org/2000/svg" width="1780" height="414">
-<text class="col" x="40" y="36">changed function</text>
-<text class="col" x="380" y="36">calls it directly</text>
-<text class="col" x="720" y="36">2 calls away</text>
-<text class="col" x="1060" y="36">3 calls away</text>
-<text class="col" x="1400" y="36">4 calls away</text>
-<path class="edge" data-a="DBImpl::BackgroundCompaction" data-b="DBImpl::RecordBackgroundError" d="M380 73 C335 73 335 73 290 73"/>
-<path class="edge" data-a="DBImpl::CompactMemTable" data-b="DBImpl::RecordBackgroundError" d="M380 109 C335 109 335 73 290 73"/>
-<path class="edge" data-a="DBImpl::DoCompactionWork" data-b="DBImpl::RecordBackgroundError" d="M380 145 C335 145 335 73 290 73"/>
-<path class="edge" data-a="DBImpl::MakeRoomForWrite" data-b="DBImpl::RecordBackgroundError" d="M380 181 C335 181 335 73 290 73"/>
-<path class="edge" data-a="DBImpl::Write" data-b="DBImpl::RecordBackgroundError" d="M380 217 C335 217 335 73 290 73"/>
-<path class="edge" data-a="DBImpl::BackgroundCall" data-b="DBImpl::BackgroundCompaction" d="M720 145 C675 145 675 73 630 73"/>
-<path class="edge" data-a="DB::Delete" data-b="DBImpl::Write" d="M720 73 C675 73 675 217 630 217"/>
-<path class="edge" data-a="DB::Put" data-b="DBImpl::Write" d="M720 109 C675 109 675 217 630 217"/>
-<path class="edge" data-a="DBImpl::TEST_CompactMemTable" data-b="DBImpl::Write" d="M720 181 C675 181 675 217 630 217"/>
-<path class="edge" data-a="leveldb_write" data-b="DBImpl::Write" d="M720 217 C675 217 675 217 630 217"/>
-<path class="edge" data-a="DBImpl::Delete" data-b="DB::Delete" d="M1060 145 C1015 145 1015 73 970 73"/>
-<path class="edge" data-a="DBImpl::ReleaseSnapshot" data-b="DB::Delete" d="M1060 217 C1015 217 1015 73 970 73"/>
-<path class="edge" data-a="leveldb_delete" data-b="DB::Delete" d="M1060 253 C1015 253 1015 73 970 73"/>
-<path class="edge" data-a="leveldb_writebatch_delete" data-b="DB::Delete" d="M1060 325 C1015 325 1015 73 970 73"/>
-<path class="edge" data-a="DBImpl::Put" data-b="DB::Put" d="M1060 181 C1015 181 1015 109 970 109"/>
-<path class="edge" data-a="leveldb_put" data-b="DB::Put" d="M1060 289 C1015 289 1015 109 970 109"/>
-<path class="edge" data-a="leveldb_writebatch_put" data-b="DB::Put" d="M1060 361 C1015 361 1015 109 970 109"/>
-<path class="edge" data-a="DBImpl::BGWork" data-b="DBImpl::BackgroundCall" d="M1060 73 C1015 73 1015 145 970 145"/>
-<path class="edge" data-a="DBImpl::CompactRange" data-b="DBImpl::TEST_CompactMemTable" d="M1060 109 C1015 109 1015 181 970 181"/>
-<path class="edge" data-a="leveldb_compact_range" data-b="DBImpl::CompactRange" d="M1400 73 C1355 73 1355 109 1310 109"/>
-<path class="edge" data-a="leveldb_release_snapshot" data-b="DBImpl::ReleaseSnapshot" d="M1400 109 C1355 109 1355 217 1310 217"/>
-<g class="node" data-name="DBImpl::RecordBackgroundError"><title>DBImpl::RecordBackgroundError (db_impl.cc:660)</title><rect x="40" y="60" width="250" height="26" rx="5" fill="#e45756"/><text x="48" y="77">DBImpl::RecordBackgroundError</text></g>
-<g class="node" data-name="DBImpl::BackgroundCompaction"><title>DBImpl::BackgroundCompaction (db_impl.cc:708)</title><rect x="380" y="60" width="250" height="26" rx="5" fill="#f58518"/><text x="388" y="77">DBImpl::BackgroundCompaction</text></g>
-<g class="node" data-name="DBImpl::CompactMemTable"><title>DBImpl::CompactMemTable (db_impl.cc:549)</title><rect x="380" y="96" width="250" height="26" rx="5" fill="#f58518"/><text x="388" y="113">DBImpl::CompactMemTable</text></g>
-<g class="node" data-name="DBImpl::DoCompactionWork"><title>DBImpl::DoCompactionWork (db_impl.cc:898)</title><rect x="380" y="132" width="250" height="26" rx="5" fill="#f58518"/><text x="388" y="149">DBImpl::DoCompactionWork</text></g>
-<g class="node" data-name="DBImpl::MakeRoomForWrite"><title>DBImpl::MakeRoomForWrite (db_impl.cc:1331)</title><rect x="380" y="168" width="250" height="26" rx="5" fill="#f58518"/><text x="388" y="185">DBImpl::MakeRoomForWrite</text></g>
-<g class="node" data-name="DBImpl::Write"><title>DBImpl::Write (db_impl.cc:1206)</title><rect x="380" y="204" width="250" height="26" rx="5" fill="#f58518"/><text x="388" y="221">DBImpl::Write</text></g>
-<g class="node" data-name="DB::Delete"><title>DB::Delete (db_impl.cc:1495)</title><rect x="720" y="60" width="250" height="26" rx="5" fill="#eeca3b"/><text x="728" y="77">DB::Delete</text></g>
-<g class="node" data-name="DB::Put"><title>DB::Put (db_impl.cc:1489)</title><rect x="720" y="96" width="250" height="26" rx="5" fill="#eeca3b"/><text x="728" y="113">DB::Put</text></g>
-<g class="node" data-name="DBImpl::BackgroundCall"><title>DBImpl::BackgroundCall (db_impl.cc:689)</title><rect x="720" y="132" width="250" height="26" rx="5" fill="#eeca3b"/><text x="728" y="149">DBImpl::BackgroundCall</text></g>
-<g class="node" data-name="DBImpl::TEST_CompactMemTable"><title>DBImpl::TEST_CompactMemTable (db_impl.cc:643)</title><rect x="720" y="168" width="250" height="26" rx="5" fill="#eeca3b"/><text x="728" y="185">DBImpl::TEST_CompactMemTable</text></g>
-<g class="node" data-name="leveldb_write"><title>leveldb_write (c.cc:196)</title><rect x="720" y="204" width="250" height="26" rx="5" fill="#eeca3b"/><text x="728" y="221">leveldb_write</text></g>
-<g class="node" data-name="DBImpl::BGWork"><title>DBImpl::BGWork (db_impl.cc:685)</title><rect x="1060" y="60" width="250" height="26" rx="5" fill="#72b7b2"/><text x="1068" y="77">DBImpl::BGWork</text></g>
-<g class="node" data-name="DBImpl::CompactRange"><title>DBImpl::CompactRange (db_impl.cc:582)</title><rect x="1060" y="96" width="250" height="26" rx="5" fill="#72b7b2"/><text x="1068" y="113">DBImpl::CompactRange</text></g>
-<g class="node" data-name="DBImpl::Delete"><title>DBImpl::Delete (db_impl.cc:1202)</title><rect x="1060" y="132" width="250" height="26" rx="5" fill="#72b7b2"/><text x="1068" y="149">DBImpl::Delete</text></g>
-<g class="node" data-name="DBImpl::Put"><title>DBImpl::Put (db_impl.cc:1198)</title><rect x="1060" y="168" width="250" height="26" rx="5" fill="#72b7b2"/><text x="1068" y="185">DBImpl::Put</text></g>
-<g class="node" data-name="DBImpl::ReleaseSnapshot"><title>DBImpl::ReleaseSnapshot (db_impl.cc:1192)</title><rect x="1060" y="204" width="250" height="26" rx="5" fill="#72b7b2"/><text x="1068" y="221">DBImpl::ReleaseSnapshot</text></g>
-<g class="node" data-name="leveldb_delete"><title>leveldb_delete (c.cc:191)</title><rect x="1060" y="240" width="250" height="26" rx="5" fill="#72b7b2"/><text x="1068" y="257">leveldb_delete</text></g>
-<g class="node" data-name="leveldb_put"><title>leveldb_put (c.cc:184)</title><rect x="1060" y="276" width="250" height="26" rx="5" fill="#72b7b2"/><text x="1068" y="293">leveldb_put</text></g>
-<g class="node" data-name="leveldb_writebatch_delete"><title>leveldb_writebatch_delete (c.cc:337)</title><rect x="1060" y="312" width="250" height="26" rx="5" fill="#72b7b2"/><text x="1068" y="329">leveldb_writebatch_delete</text></g>
-<g class="node" data-name="leveldb_writebatch_put"><title>leveldb_writebatch_put (c.cc:332)</title><rect x="1060" y="348" width="250" height="26" rx="5" fill="#72b7b2"/><text x="1068" y="365">leveldb_writebatch_put</text></g>
-<g class="node" data-name="leveldb_compact_range"><title>leveldb_compact_range (c.cc:263)</title><rect x="1400" y="60" width="250" height="26" rx="5" fill="#9ecae9"/><text x="1408" y="77">leveldb_compact_range</text></g>
-<g class="node" data-name="leveldb_release_snapshot"><title>leveldb_release_snapshot (c.cc:232)</title><rect x="1400" y="96" width="250" height="26" rx="5" fill="#9ecae9"/><text x="1408" y="113">leveldb_release_snapshot</text></g>
+<h1>Potential impact of changing DBImpl::RecordBackgroundError</h1>
+<p class="sub">About 21 functions are potentially affected, up to 4 calls away. An arrow points from a caller to the function it calls, so arrows lead toward the changed function. A call is a dependency, not proof of breakage. Test files are hidden. Hover to highlight, click for details.</p>
+<div class="legend"><span><i style="background:#f4a6a6"></i>Changed function</span><span><i style="background:#f9c784"></i>Calls it directly (1 call away)</span><span><i style="background:#f6e58d"></i>2 calls away</span><span><i style="background:#a8dadc"></i>3 calls away</span><span><i style="background:#c3d9ee"></i>4 calls away</span></div>
+<div class="wrap"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1490 404">
+<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#999"/></marker><marker id="arr-on" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#d62728"/></marker></defs>
+<text class="col" x="30" y="36">changed function</text>
+<text class="col" x="330" y="36">calls it directly</text>
+<text class="col" x="630" y="36">2 calls away</text>
+<text class="col" x="930" y="36">3 calls away</text>
+<text class="col" x="1230" y="36">4 calls away</text>
+<path class="edge" data-a="DBImpl::BackgroundCompaction" data-b="DBImpl::RecordBackgroundError" d="M330 73 C290 73 302 73 262 73"/>
+<path class="edge" data-a="DBImpl::CompactMemTable" data-b="DBImpl::RecordBackgroundError" d="M330 109 C290 109 302 73 262 73"/>
+<path class="edge" data-a="DBImpl::DoCompactionWork" data-b="DBImpl::RecordBackgroundError" d="M330 145 C290 145 302 73 262 73"/>
+<path class="edge" data-a="DBImpl::MakeRoomForWrite" data-b="DBImpl::RecordBackgroundError" d="M330 181 C290 181 302 73 262 73"/>
+<path class="edge" data-a="DBImpl::Write" data-b="DBImpl::RecordBackgroundError" d="M330 217 C290 217 302 73 262 73"/>
+<path class="edge" data-a="DBImpl::BackgroundCall" data-b="DBImpl::BackgroundCompaction" d="M630 145 C590 145 602 73 562 73"/>
+<path class="edge" data-a="DB::Delete" data-b="DBImpl::Write" d="M630 73 C590 73 602 217 562 217"/>
+<path class="edge" data-a="DB::Put" data-b="DBImpl::Write" d="M630 109 C590 109 602 217 562 217"/>
+<path class="edge" data-a="DBImpl::TEST_CompactMemTable" data-b="DBImpl::Write" d="M630 181 C590 181 602 217 562 217"/>
+<path class="edge" data-a="leveldb_write" data-b="DBImpl::Write" d="M630 217 C590 217 602 217 562 217"/>
+<path class="edge" data-a="DBImpl::Delete" data-b="DB::Delete" d="M930 145 C890 145 902 73 862 73"/>
+<path class="edge" data-a="DBImpl::ReleaseSnapshot" data-b="DB::Delete" d="M930 217 C890 217 902 73 862 73"/>
+<path class="edge" data-a="leveldb_delete" data-b="DB::Delete" d="M930 253 C890 253 902 73 862 73"/>
+<path class="edge" data-a="leveldb_writebatch_delete" data-b="DB::Delete" d="M930 325 C890 325 902 73 862 73"/>
+<path class="edge" data-a="DBImpl::Put" data-b="DB::Put" d="M930 181 C890 181 902 109 862 109"/>
+<path class="edge" data-a="leveldb_put" data-b="DB::Put" d="M930 289 C890 289 902 109 862 109"/>
+<path class="edge" data-a="leveldb_writebatch_put" data-b="DB::Put" d="M930 361 C890 361 902 109 862 109"/>
+<path class="edge" data-a="DBImpl::BGWork" data-b="DBImpl::BackgroundCall" d="M930 73 C890 73 902 145 862 145"/>
+<path class="edge" data-a="DBImpl::CompactRange" data-b="DBImpl::TEST_CompactMemTable" d="M930 109 C890 109 902 181 862 181"/>
+<path class="edge" data-a="leveldb_compact_range" data-b="DBImpl::CompactRange" d="M1230 73 C1190 73 1202 109 1162 109"/>
+<path class="edge" data-a="leveldb_release_snapshot" data-b="DBImpl::ReleaseSnapshot" d="M1230 109 C1190 109 1202 217 1162 217"/>
+<g class="node" data-name="DBImpl::RecordBackgroundError"><title>DBImpl::RecordBackgroundError</title><rect x="30" y="60" width="230" height="26" rx="5" fill="#f4a6a6"/><text x="38" y="77">DBImpl::RecordBackgroundError</text></g>
+<g class="node" data-name="DBImpl::BackgroundCompaction"><title>DBImpl::BackgroundCompaction</title><rect x="330" y="60" width="230" height="26" rx="5" fill="#f9c784"/><text x="338" y="77">DBImpl::BackgroundCompaction</text></g>
+<g class="node" data-name="DBImpl::CompactMemTable"><title>DBImpl::CompactMemTable</title><rect x="330" y="96" width="230" height="26" rx="5" fill="#f9c784"/><text x="338" y="113">DBImpl::CompactMemTable</text></g>
+<g class="node" data-name="DBImpl::DoCompactionWork"><title>DBImpl::DoCompactionWork</title><rect x="330" y="132" width="230" height="26" rx="5" fill="#f9c784"/><text x="338" y="149">DBImpl::DoCompactionWork</text></g>
+<g class="node" data-name="DBImpl::MakeRoomForWrite"><title>DBImpl::MakeRoomForWrite</title><rect x="330" y="168" width="230" height="26" rx="5" fill="#f9c784"/><text x="338" y="185">DBImpl::MakeRoomForWrite</text></g>
+<g class="node" data-name="DBImpl::Write"><title>DBImpl::Write</title><rect x="330" y="204" width="230" height="26" rx="5" fill="#f9c784"/><text x="338" y="221">DBImpl::Write</text></g>
+<g class="node" data-name="DB::Delete"><title>DB::Delete</title><rect x="630" y="60" width="230" height="26" rx="5" fill="#f6e58d"/><text x="638" y="77">DB::Delete</text></g>
+<g class="node" data-name="DB::Put"><title>DB::Put</title><rect x="630" y="96" width="230" height="26" rx="5" fill="#f6e58d"/><text x="638" y="113">DB::Put</text></g>
+<g class="node" data-name="DBImpl::BackgroundCall"><title>DBImpl::BackgroundCall</title><rect x="630" y="132" width="230" height="26" rx="5" fill="#f6e58d"/><text x="638" y="149">DBImpl::BackgroundCall</text></g>
+<g class="node" data-name="DBImpl::TEST_CompactMemTable"><title>DBImpl::TEST_CompactMemTable</title><rect x="630" y="168" width="230" height="26" rx="5" fill="#f6e58d"/><text x="638" y="185">DBImpl::TEST_CompactMemTable</text></g>
+<g class="node" data-name="leveldb_write"><title>leveldb_write</title><rect x="630" y="204" width="230" height="26" rx="5" fill="#f6e58d"/><text x="638" y="221">leveldb_write</text></g>
+<g class="node" data-name="DBImpl::BGWork"><title>DBImpl::BGWork</title><rect x="930" y="60" width="230" height="26" rx="5" fill="#a8dadc"/><text x="938" y="77">DBImpl::BGWork</text></g>
+<g class="node" data-name="DBImpl::CompactRange"><title>DBImpl::CompactRange</title><rect x="930" y="96" width="230" height="26" rx="5" fill="#a8dadc"/><text x="938" y="113">DBImpl::CompactRange</text></g>
+<g class="node" data-name="DBImpl::Delete"><title>DBImpl::Delete</title><rect x="930" y="132" width="230" height="26" rx="5" fill="#a8dadc"/><text x="938" y="149">DBImpl::Delete</text></g>
+<g class="node" data-name="DBImpl::Put"><title>DBImpl::Put</title><rect x="930" y="168" width="230" height="26" rx="5" fill="#a8dadc"/><text x="938" y="185">DBImpl::Put</text></g>
+<g class="node" data-name="DBImpl::ReleaseSnapshot"><title>DBImpl::ReleaseSnapshot</title><rect x="930" y="204" width="230" height="26" rx="5" fill="#a8dadc"/><text x="938" y="221">DBImpl::ReleaseSnapshot</text></g>
+<g class="node" data-name="leveldb_delete"><title>leveldb_delete</title><rect x="930" y="240" width="230" height="26" rx="5" fill="#a8dadc"/><text x="938" y="257">leveldb_delete</text></g>
+<g class="node" data-name="leveldb_put"><title>leveldb_put</title><rect x="930" y="276" width="230" height="26" rx="5" fill="#a8dadc"/><text x="938" y="293">leveldb_put</text></g>
+<g class="node" data-name="leveldb_writebatch_delete"><title>leveldb_writebatch_delete</title><rect x="930" y="312" width="230" height="26" rx="5" fill="#a8dadc"/><text x="938" y="329">leveldb_writebatch_delete</text></g>
+<g class="node" data-name="leveldb_writebatch_put"><title>leveldb_writebatch_put</title><rect x="930" y="348" width="230" height="26" rx="5" fill="#a8dadc"/><text x="938" y="365">leveldb_writebatch_put</text></g>
+<g class="node" data-name="leveldb_compact_range"><title>leveldb_compact_range</title><rect x="1230" y="60" width="230" height="26" rx="5" fill="#c3d9ee"/><text x="1238" y="77">leveldb_compact_range</text></g>
+<g class="node" data-name="leveldb_release_snapshot"><title>leveldb_release_snapshot</title><rect x="1230" y="96" width="230" height="26" rx="5" fill="#c3d9ee"/><text x="1238" y="113">leveldb_release_snapshot</text></g>
 </svg></div>
+<div id="info">Click a function to see its file, line range and connections.</div>
 <script>
+var DATA = {"DBImpl::RecordBackgroundError": {"file": "db_impl.cc", "start": 660, "end": 666, "dist": 0, "callers": ["DBImpl::BackgroundCompaction", "DBImpl::CompactMemTable", "DBImpl::DoCompactionWork", "DBImpl::MakeRoomForWrite", "DBImpl::Write"], "calls": []}, "DBImpl::BackgroundCompaction": {"file": "db_impl.cc", "start": 708, "end": 787, "dist": 1, "callers": ["DBImpl::BackgroundCall"], "calls": ["DBImpl::CompactMemTable", "DBImpl::CompactRange", "DBImpl::DoCompactionWork", "DBImpl::RecordBackgroundError"]}, "DBImpl::CompactMemTable": {"file": "db_impl.cc", "start": 549, "end": 580, "dist": 1, "callers": ["DBImpl::BackgroundCompaction", "DBImpl::DoCompactionWork"], "calls": ["DBImpl::RecordBackgroundError"]}, "DBImpl::DoCompactionWork": {"file": "db_impl.cc", "start": 898, "end": 1057, "dist": 1, "callers": ["DBImpl::BackgroundCompaction"], "calls": ["DBImpl::CompactMemTable", "DBImpl::RecordBackgroundError"]}, "DBImpl::MakeRoomForWrite": {"file": "db_impl.cc", "start": 1331, "end": 1405, "dist": 1, "callers": ["DBImpl::Write"], "calls": ["DBImpl::RecordBackgroundError"]}, "DBImpl::Write": {"file": "db_impl.cc", "start": 1206, "end": 1277, "dist": 1, "callers": ["DB::Delete", "DB::Put", "DBImpl::TEST_CompactMemTable", "leveldb_write"], "calls": ["DBImpl::MakeRoomForWrite", "DBImpl::RecordBackgroundError"]}, "DB::Delete": {"file": "db_impl.cc", "start": 1495, "end": 1499, "dist": 2, "callers": ["DBImpl::Delete", "DBImpl::ReleaseSnapshot", "leveldb_delete", "leveldb_writebatch_delete"], "calls": ["DBImpl::Write"]}, "DB::Put": {"file": "db_impl.cc", "start": 1489, "end": 1493, "dist": 2, "callers": ["DBImpl::Put", "leveldb_put", "leveldb_writebatch_put"], "calls": ["DBImpl::Write"]}, "DBImpl::BackgroundCall": {"file": "db_impl.cc", "start": 689, "end": 706, "dist": 2, "callers": ["DBImpl::BGWork"], "calls": ["DBImpl::BackgroundCompaction"]}, "DBImpl::TEST_CompactMemTable": {"file": "db_impl.cc", "start": 643, "end": 658, "dist": 2, "callers": ["DBImpl::CompactRange"], "calls": ["DBImpl::Write"]}, "leveldb_write": {"file": "c.cc", "start": 196, "end": 199, "dist": 2, "callers": [], "calls": ["DBImpl::Write"]}, "DBImpl::BGWork": {"file": "db_impl.cc", "start": 685, "end": 687, "dist": 3, "callers": [], "calls": ["DBImpl::BackgroundCall"]}, "DBImpl::CompactRange": {"file": "db_impl.cc", "start": 582, "end": 597, "dist": 3, "callers": ["DBImpl::BackgroundCompaction", "leveldb_compact_range"], "calls": ["DBImpl::TEST_CompactMemTable"]}, "DBImpl::Delete": {"file": "db_impl.cc", "start": 1202, "end": 1204, "dist": 3, "callers": ["DBImpl::Delete", "DBImpl::ReleaseSnapshot", "leveldb_delete", "leveldb_writebatch_delete"], "calls": ["DB::Delete", "DBImpl::Delete"]}, "DBImpl::Put": {"file": "db_impl.cc", "start": 1198, "end": 1200, "dist": 3, "callers": ["DBImpl::Put", "leveldb_put", "leveldb_writebatch_put"], "calls": ["DB::Put", "DBImpl::Put"]}, "DBImpl::ReleaseSnapshot": {"file": "db_impl.cc", "start": 1192, "end": 1195, "dist": 3, "callers": ["leveldb_release_snapshot"], "calls": ["DB::Delete", "DBImpl::Delete"]}, "leveldb_delete": {"file": "c.cc", "start": 191, "end": 194, "dist": 3, "callers": [], "calls": ["DB::Delete", "DBImpl::Delete"]}, "leveldb_put": {"file": "c.cc", "start": 184, "end": 189, "dist": 3, "callers": [], "calls": ["DB::Put", "DBImpl::Put"]}, "leveldb_writebatch_delete": {"file": "c.cc", "start": 337, "end": 340, "dist": 3, "callers": [], "calls": ["DB::Delete", "DBImpl::Delete"]}, "leveldb_writebatch_put": {"file": "c.cc", "start": 332, "end": 335, "dist": 3, "callers": [], "calls": ["DB::Put", "DBImpl::Put"]}, "leveldb_compact_range": {"file": "c.cc", "start": 263, "end": 271, "dist": 4, "callers": [], "calls": ["DBImpl::CompactRange"]}, "leveldb_release_snapshot": {"file": "c.cc", "start": 232, "end": 236, "dist": 4, "callers": [], "calls": ["DBImpl::ReleaseSnapshot"]}};
 var edges = document.querySelectorAll(".edge");
-document.querySelectorAll(".node").forEach(function (n) {
+var nodes = document.querySelectorAll(".node");
+function line(label, value) {
+  var p = document.createElement("p"), b = document.createElement("b");
+  b.textContent = label + ": ";
+  p.appendChild(b); p.appendChild(document.createTextNode(value));
+  return p;
+}
+function show(name) {
+  var d = DATA[name], info = document.getElementById("info");
+  info.textContent = "";
+  var h = document.createElement("h2"); h.textContent = name; info.appendChild(h);
+  info.appendChild(line("Defined in", d.file ? d.file + ", lines " + d.start + " to " + d.end : "not in the scanned code"));
+  info.appendChild(line("Distance from changed function", d.dist === 0 ? "0 (this is the changed function)" : d.dist + " call(s) away"));
+  info.appendChild(line("Called by (in this graph)", d.callers.length ? d.callers.join(", ") : "none"));
+  info.appendChild(line("Calls (in this graph)", d.calls.length ? d.calls.join(", ") : "none"));
+}
+nodes.forEach(function (n) {
+  var name = n.getAttribute("data-name");
   n.addEventListener("mouseover", function () {
-    var name = n.getAttribute("data-name");
     edges.forEach(function (e) {
       if (e.getAttribute("data-a") === name || e.getAttribute("data-b") === name) e.classList.add("on");
     });
   });
   n.addEventListener("mouseout", function () {
     edges.forEach(function (e) { e.classList.remove("on"); });
+  });
+  n.addEventListener("click", function () {
+    nodes.forEach(function (m) { m.classList.remove("sel"); });
+    n.classList.add("sel");
+    show(name);
   });
 });
 </script></body></html>
